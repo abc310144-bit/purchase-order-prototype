@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>採購單管理系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- 引入 html2pdf.js 生成 PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    [hidden], #listView.hidden, #detailView.hidden { display: none !important; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-800 text-xs">
+
+  <header class="bg-[#1f2937] text-white h-12 flex items-center px-4 justify-between select-none">
+    <div class="flex items-center space-x-2">
+      <span class="text-xl font-bold tracking-tight text-white">UrMart</span>
+    </div>
+  </header>
+
+  <div class="flex min-h-[calc(100vh-48px)]">
+    <!-- 側邊欄 -->
+    <aside class="hidden md:flex w-48 bg-white border-r border-gray-200 select-none flex-col shrink-0">
+      <nav class="py-2 text-[13px] text-gray-600 space-y-1">
+        <div class="flex items-center justify-between px-4 py-2 hover:bg-gray-50 cursor-pointer">
+          <span>平台</span>
+          <span class="text-gray-400 text-xs">▼</span>
+        </div>
+        <div class="flex items-center justify-between px-4 py-2 hover:bg-gray-50 cursor-pointer">
+          <span>共用功能</span>
+          <span class="text-gray-400 text-xs">▼</span>
+        </div>
+        <div>
+          <div class="flex items-center justify-between px-4 py-2 text-blue-600 font-semibold cursor-pointer">
+            <span>品運</span>
+            <span class="text-xs">▲</span>
+          </div>
+          <div class="space-y-0.5 mt-0.5">
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">商品</div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">庫存效期</div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">進倉</div>
+            <div class="flex items-center justify-between px-4 py-2 text-gray-600 hover:bg-gray-50 cursor-pointer">
+              <span>通路出貨</span>
+              <span class="text-gray-400 text-xs">▲</span>
+            </div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">通路/經銷商</div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">通路商品列表</div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">出貨訂單管理</div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">線上出貨訂單</div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">製造商</div>
+            <div class="px-7 py-2 hover:bg-gray-50 cursor-pointer">商品加工</div>
+            <div class="px-7 py-2 bg-blue-50 text-blue-600 font-medium border-r-4 border-blue-600 cursor-pointer" onclick="showListView()">
+              採購單
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-4 py-2 hover:bg-gray-50 cursor-pointer">
+          <span>財務</span>
+          <span class="text-gray-400 text-xs">▼</span>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="flex-1 bg-white p-3 md:p-6 overflow-x-auto min-w-0">
+      <!-- 採購單列表畫面 -->
+      <div id="listView">
+        <!-- 頂部筆數資訊 -->
+        <div class="flex items-center justify-end mb-4">
+          <div class="flex items-center space-x-2 text-gray-500 text-xs">
+            <span id="orderCount" role="status">總共 0 筆</span>
+            <label for="pageSize">每頁顯示</label>
+            <select id="pageSize" class="border border-gray-300 rounded px-2 py-1 bg-white text-gray-700">
+              <option>10</option>
+              <option selected>20</option>
+              <option>50</option>
+              <option>100</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 篩選條件區塊 -->
+        <form id="orderFilters" class="bg-gray-50 border border-gray-200 rounded p-4 mb-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- 1. 採購單單號 -->
+            <div>
+              <label for="orderNumber" class="block text-gray-600 font-medium mb-1">採購單單號</label>
+              <input id="orderNumber" name="orderNumber" type="search" placeholder="模糊搜尋採購單號" class="w-full border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-blue-500">
+            </div>
+            <!-- 2. 廠商名稱 -->
+            <div>
+              <label for="vendorFilter" class="block text-gray-600 font-medium mb-1">廠商名稱</label>
+              <select id="vendorFilter" name="vendor" class="w-full border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-blue-500 text-gray-700">
+                <option value="">全部</option>
+              </select>
+            </div>
+            <!-- 狀態 -->
+            <div>
+              <label for="statusFilter" class="block text-gray-600 font-medium mb-1">狀態</label>
+              <select id="statusFilter" name="status" class="w-full border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-blue-500 text-gray-700">
+                <option value="">全部</option>
+                <option value="已送達">已送達</option>
+                <option value="部分送達">部分送達</option>
+              </select>
+            </div>
+            <!-- 3. 建單人 -->
+            <div>
+              <label for="creatorFilter" class="block text-gray-600 font-medium mb-1">建單人</label>
+              <input id="creatorFilter" name="creator" type="search" placeholder="請輸入建單人姓名" class="w-full border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-blue-500">
+            </div>
+            <!-- 4. 建立時間 -->
+            <div>
+              <p class="text-gray-600 font-medium mb-1">建立時間</p>
+              <div class="flex items-center space-x-1.5">
+                <input id="startDate" name="startDate" aria-label="建立起日" type="date" class="w-full border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-blue-500 text-gray-700">
+                <span class="text-gray-400">-</span>
+                <input id="endDate" name="endDate" aria-label="建立迄日" type="date" class="w-full border border-gray-300 rounded px-2.5 py-1.5 bg-white focus:outline-none focus:border-blue-500 text-gray-700">
+              </div>
+            </div>
+          </div>
+
+          <!-- 篩選按鈕列 -->
+          <div class="flex items-center justify-end space-x-2 mt-4 pt-3 border-t border-gray-200">
+            <button type="reset" class="px-4 py-1.5 border border-gray-300 text-gray-600 hover:bg-gray-100 rounded text-xs">
+              清除篩選條件
+            </button>
+            <button type="submit" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs">
+              套用
+            </button>
+          </div>
+        </form>
+
+        <!-- 付款金額卡片（移至篩選條件與篩選結果中間） -->
+        <div class="flex space-x-4 mb-4">
+          <div class="bg-gray-50 border border-gray-100 rounded px-4 py-2.5 w-44 shadow-sm">
+            <div class="text-gray-400 text-[11px] flex items-center space-x-1.5">
+              <span>付款金額</span>
+              <!-- 驚嘆號與懸浮說明泡泡 -->
+              <div class="relative group cursor-pointer inline-flex items-center">
+                <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-gray-400 text-[10px] text-gray-500 font-bold hover:bg-gray-200 transition-colors">!</span>
+                <div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-52 p-2.5 bg-gray-800 text-white text-[11px] rounded shadow-lg z-30 pointer-events-none whitespace-normal leading-relaxed text-left">
+                  計算邏輯：所有採購單之未稅總額相加總和（各進倉單未稅單價 × 數量之總和）。
+                  <div class="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-gray-800"></div>
+                </div>
+              </div>
+            </div>
+            <div class="text-xl font-bold text-gray-800 mt-1" id="totalPaymentDisplay">$0</div>
+          </div>
+        </div>
+
+        <!-- 篩選結果表格 -->
+        <div class="border border-gray-200 rounded overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                <th class="p-3">採購單單號</th>
+                <th class="p-3">廠商名稱</th>
+                <th class="p-3 text-right">未稅總額</th>
+                <th class="p-3 text-right">稅額</th>
+                <th class="p-3 text-right">含稅總額</th>
+                <th class="p-3">狀態</th>
+                <th class="p-3">建單人</th>
+                <th class="p-3">建立時間</th>
+                <th class="p-3 text-center">操作</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200" id="poTableBody">
+              <!-- 動態由 JavaScript 計算產出 -->
+            </tbody>
+          </table>
+        </div>
+        <nav id="orderPagination" aria-label="採購單分頁" hidden class="flex items-center justify-end gap-3 mt-4">
+          <button id="previousPage" type="button" class="border rounded px-3 py-1.5 disabled:opacity-40">上一頁</button>
+          <span id="pageIndicator" aria-live="polite"></span>
+          <button id="nextPage" type="button" class="border rounded px-3 py-1.5 disabled:opacity-40">下一頁</button>
+        </nav>
+      </div>
+
+      <!-- 檢視頁面（放置在紅框主工作區處） -->
+      <div id="detailView" class="hidden">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-gray-200">
+          <div class="flex items-center space-x-3">
+            <button type="button" onclick="showListView()" class="px-2.5 py-1 text-gray-600 hover:bg-gray-100 border border-gray-300 rounded text-xs flex items-center space-x-1">
+              <span>← 返回列表</span>
+            </button>
+            <h1 class="text-sm font-bold text-gray-800" id="detailTitle">採購單明細</h1>
+          </div>
+          <!-- 右上角匯出採購單按鈕 -->
+          <div>
+            <button id="exportButton" type="button" onclick="exportPurchaseOrderPdf()" class="bg-[#1677ff] hover:bg-blue-600 text-white px-3.5 py-1.5 rounded text-xs flex items-center space-x-1 shadow-sm font-medium">
+              <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+              <span>匯出採購單</span>
+            </button>
+          </div>
+        </div>
+
+        <p id="exportStatus" role="status" class="mb-2 text-red-700"></p>
+
+        <!-- 廠商基本資料 -->
+        <div class="bg-gray-50 border border-gray-200 rounded p-4 mb-4">
+          <div class="text-xs font-semibold text-gray-700 mb-3 border-b border-gray-200 pb-2">廠商基本資料</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-2.5 gap-x-4 text-xs">
+            <div class="flex items-center">
+              <span class="text-gray-500 w-20 shrink-0">公司名稱 :</span>
+              <span class="text-gray-800 font-medium" id="vendorName">-</span>
+            </div>
+            <div class="flex items-center">
+              <span class="text-gray-500 w-20 shrink-0">統一編號 :</span>
+              <span class="text-gray-800" id="vendorTaxId">-</span>
+            </div>
+            <div class="flex items-center">
+              <span class="text-gray-500 w-20 shrink-0">聯絡人 :</span>
+              <span class="text-gray-800" id="vendorContact">-</span>
+            </div>
+            <div class="flex items-center">
+              <span class="text-gray-500 w-20 shrink-0">Email :</span>
+              <span class="text-gray-800" id="vendorEmail">-</span>
+            </div>
+            <div class="flex items-center">
+              <span class="text-gray-500 w-20 shrink-0">電話 :</span>
+              <span class="text-gray-800" id="vendorPhone">-</span>
+            </div>
+            <div class="flex items-center">
+              <span class="text-gray-500 w-20 shrink-0">地址 :</span>
+              <span class="text-gray-800" id="vendorAddress">-</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="border border-gray-200 rounded overflow-x-auto">
+          <table class="w-full text-left border-collapse whitespace-nowrap">
+            <thead>
+              <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                <th class="p-3">進倉單單號</th>
+                <th class="p-3">國際條碼</th>
+                <th class="p-3">商品名稱</th>
+                <th class="p-3 text-right">未稅單價</th>
+                <th class="p-3 text-right">稅額</th>
+                <th class="p-3 text-right">含稅單價</th>
+                <th class="p-3 text-right">數量(pcs)</th>
+                <th class="p-3 text-right">實際進貨總量(pcs)</th>
+                <th class="p-3 text-right">小計</th>
+                <th class="p-3">預估交期</th>
+                <th class="p-3">實際進倉時間</th>
+                <th class="p-3">狀態</th>
+                <th class="p-3">備註</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200" id="inwardTableBody">
+              <!-- 動態由 JavaScript 計算產出 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 隱藏的 PDF 渲染容器 -->
+  <div id="pdfExportContainer" hidden>
+    <div id="pdfContent" class="p-6 bg-white text-black text-xs" style="width: 700px; font-family: 'Inter', -apple-system, 'Microsoft JhengHei', sans-serif;">
+      <!-- 頂部置中標題 -->
+      <div class="text-center mb-3">
+        <h1 class="text-base font-bold text-gray-900 tracking-wider">示範買方股份有限公司</h1>
+        <div class="text-xs font-semibold text-gray-800 mt-0.5">採購單</div>
+      </div>
+
+      <!-- 採購單號與採購日期 -->
+      <div class="mb-2 text-[11px] text-gray-900 space-y-0.5 font-sans">
+        <div id="pdfPoNumber">採購單號 : -</div>
+        <div id="pdfPoDate">採購日期 : -</div>
+      </div>
+
+      <!-- 賣方與買方並排線條框 -->
+      <div class="grid grid-cols-2 gap-3 mb-3">
+        <!-- 賣方框 -->
+        <div class="border border-black p-2 text-[11px] leading-relaxed">
+          <div class="font-bold text-gray-900 mb-0.5">賣方</div>
+          <div>公司名稱 : <span id="pdfSellerName">-</span></div>
+          <div>統一編號 : <span id="pdfSellerTaxId">-</span></div>
+          <div>聯絡人 : <span id="pdfSellerContact">-</span></div>
+          <div>Email : <span id="pdfSellerEmail">-</span></div>
+          <div>電話 : <span id="pdfSellerPhone">-</span></div>
+          <div>地址 : <span id="pdfSellerAddress">-</span></div>
+        </div>
+
+        <!-- 買方框 -->
+        <div class="border border-black p-2 text-[11px] leading-relaxed">
+          <div class="font-bold text-gray-900 mb-0.5">買方</div>
+          <div>公司名稱 : 示範買方股份有限公司</div>
+          <div>統一編號 : —</div>
+          <div>聯絡人 : demo.user</div>
+          <div>Email : buyer@example.com</div>
+          <div>電話 : —</div>
+          <div>地址 : —</div>
+        </div>
+      </div>
+
+      <!-- 表格（深灰底白字表頭、黑格線） -->
+      <table class="w-full text-left border-collapse border border-gray-600 mb-2 text-[10px]">
+        <thead>
+          <tr class="bg-[#4a4a4a] text-white">
+            <th class="p-1.5 border border-gray-600 font-medium text-center whitespace-nowrap">採購日期</th>
+            <th class="p-1.5 border border-gray-600 font-medium whitespace-nowrap">國際條碼</th>
+            <th class="p-1.5 border border-gray-600 font-medium">商品名稱</th>
+            <th class="p-1.5 border border-gray-600 font-medium text-right whitespace-nowrap">未稅單價</th>
+            <th class="p-1.5 border border-gray-600 font-medium text-right whitespace-nowrap">含稅單價</th>
+            <th class="p-1.5 border border-gray-600 font-medium text-right whitespace-nowrap">數量</th>
+            <th class="p-1.5 border border-gray-600 font-medium text-right whitespace-nowrap">小計</th>
+            <th class="p-1.5 border border-gray-600 font-medium text-center whitespace-nowrap">預估交期</th>
+            <th class="p-1.5 border border-gray-600 font-medium whitespace-nowrap">備註</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-400" id="pdfItemsTbody">
+          <!-- 動態生成品項 -->
+        </tbody>
+      </table>
+
+      <!-- 列表右下角總價（抓該採購單之未稅總金額） -->
+      <div class="flex justify-end mt-1">
+        <div class="border border-black px-3 py-1 text-right bg-white min-w-[180px] text-[11px]">
+          <span class="text-gray-800 font-semibold mr-2">總價 (未稅總金額) :</span>
+          <span class="text-xs font-bold text-gray-900 font-mono" id="pdfTotalExcl">$0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 當前檢視的採購單單號
+    let currentViewingPoNumber = null;
+
+    const vendors = {
+      'CARMAN': {
+        name: "示範供應商 01",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor1@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'DADONG': {
+        name: "示範供應商 02",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor2@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'SHINRONG': {
+        name: "示範供應商 03",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor3@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'TAIYEH': {
+        name: "示範供應商 04",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor4@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'LHFLOUR': {
+        name: "示範供應商 05",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor5@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'JINLAN': {
+        name: "示範供應商 06",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor6@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'FUSHOU': {
+        name: "示範供應商 07",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor7@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'HOYA': {
+        name: "示範供應商 08",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor8@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'NANCHIAO': {
+        name: "示範供應商 09",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor9@example.com",
+        phone: "—",
+        address: "—"
+      },
+      'TUNGCHING': {
+        name: "示範供應商 10",
+        taxId: "—",
+        contact: "供應商窗口",
+        email: "vendor10@example.com",
+        phone: "—",
+        address: "—"
+      }
+    };
+
+    const purchaseOrders = [
+      {
+        poNumber: "PCM3",
+        vendorKey: "CARMAN",
+        status: "已送達",
+        creator: "採購人員 1",
+        createdAt: "2024-02-17 14:30",
+        items: [
+          { woNumber: "WO20240217001", barcode: "9319133333451", name: "[澳洲 Carman's] 綜合莓果穀物燕麥片 (500g/盒)", unitPriceExcl: 150, tax: 8, unitPriceIncl: 158, qty: 500, estDate: "2024-03-01", status: "已送達", remark: "" },
+          { woNumber: "WO20240217002", barcode: "9319133333550", name: "[澳洲 Carman's] 莓果希臘優格蛋白棒 (5條/盒)", unitPriceExcl: 110, tax: 6, unitPriceIncl: 116, qty: 300, estDate: "2024-03-05", status: "已送達", remark: "" },
+          { woNumber: "WO20240217003", barcode: "9319133334472", name: "[澳洲 Carman's] 焦糖黑可可大豆蛋白棒 (5條/盒)", unitPriceExcl: 120, tax: 6, unitPriceIncl: 126, qty: 400, estDate: "2024-03-08", status: "已送達", remark: "" },
+          { woNumber: "WO20240217004", barcode: "9319133333987", name: "[澳洲 Carman's] 花生腰果優格蛋白棒 (5條/盒)", unitPriceExcl: 115, tax: 6, unitPriceIncl: 121, qty: 250, estDate: "2024-03-10", status: "已送達", remark: "" },
+          { woNumber: "WO20240217005", barcode: "9319133334717", name: "[澳洲 Carman's] 鹹焦糖花生蛋白棒 (5條/盒)", unitPriceExcl: 110, tax: 6, unitPriceIncl: 116, qty: 600, estDate: "2024-03-12", status: "已送達", remark: "" },
+          { woNumber: "WO20240217006", barcode: "9319133335585", name: "[澳洲 Carman's] 奶油餅乾蛋白棒 (5條/盒)", unitPriceExcl: 125, tax: 6, unitPriceIncl: 131, qty: 350, estDate: "2024-03-15", status: "已送達", remark: "" },
+          { woNumber: "WO20240217007", barcode: "9319133336582", name: "[澳洲 Carman's] 覆盆莓開心果植物蛋白棒 (5條/盒)", unitPriceExcl: 130, tax: 7, unitPriceIncl: 137, qty: 500, estDate: "2024-03-18", status: "已送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM2",
+        vendorKey: "DADONG",
+        status: "部分送達",
+        creator: "採購人員 2",
+        createdAt: "2024-02-15 09:12",
+        items: [
+          { woNumber: "WO20240215001", barcode: "4710088123456", name: "頂級黑金烘焙芝麻油 (500ml)", unitPriceExcl: 320, tax: 16, unitPriceIncl: 336, qty: 4500, estDate: "2024-02-28", status: "已送達", remark: "" },
+          { woNumber: "WO20240215002", barcode: "4710088123463", name: "純釀造特級大豆醬油 (1000ml)", unitPriceExcl: 180, tax: 9, unitPriceIncl: 189, qty: 8500, estDate: "2024-03-02", status: "未送達", remark: "" },
+          { woNumber: "WO20240215003", barcode: "4710088123470", name: "古法純釀白糯米醋 (600ml)", unitPriceExcl: 140, tax: 7, unitPriceIncl: 147, qty: 6000, estDate: "2024-03-05", status: "未送達", remark: "" },
+          { woNumber: "WO20240215004", barcode: "4710088123487", name: "御品干貝特級XO醬 (280g)", unitPriceExcl: 450, tax: 23, unitPriceIncl: 473, qty: 2400, estDate: "2024-03-10", status: "已送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM4",
+        vendorKey: "SHINRONG",
+        status: "已送達",
+        creator: "採購人員 3",
+        createdAt: "2024-02-14 11:20",
+        items: [
+          { woNumber: "WO20240214001", barcode: "4712033010012", name: "全方位綜合益生菌 (30包/盒)", unitPriceExcl: 400, tax: 20, unitPriceIncl: 420, qty: 1200, estDate: "2024-02-25", status: "已送達", remark: "" },
+          { woNumber: "WO20240214002", barcode: "4712033010029", name: "專利葉黃素微膠囊 (60粒/瓶)", unitPriceExcl: 550, tax: 28, unitPriceIncl: 578, qty: 672, estDate: "2024-02-28", status: "已送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM5",
+        vendorKey: "TAIYEH",
+        status: "部分送達",
+        creator: "採購人員 1",
+        createdAt: "2024-02-12 16:45",
+        items: [
+          { woNumber: "WO20240212001", barcode: "4713055020018", name: "低脂即食舒肥雞胸肉 原味 (180g)", unitPriceExcl: 60, tax: 3, unitPriceIncl: 63, qty: 18000, estDate: "2024-02-20", status: "已送達", remark: "" },
+          { woNumber: "WO20240212002", barcode: "4713055020025", name: "黑胡椒舒肥嫩雞胸 (180g)", unitPriceExcl: 65, tax: 3, unitPriceIncl: 68, qty: 12000, estDate: "2024-02-22", status: "未送達", remark: "" },
+          { woNumber: "WO20240212003", barcode: "4713055020032", name: "義式香草舒肥雞胸 (180g)", unitPriceExcl: 65, tax: 3, unitPriceIncl: 68, qty: 7000, estDate: "2024-02-24", status: "未送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM6",
+        vendorKey: "LHFLOUR",
+        status: "已送達",
+        creator: "採購人員 4",
+        createdAt: "2024-02-10 10:15",
+        items: [
+          { woNumber: "WO20240210001", barcode: "4714088030015", name: "水手牌特級強力高筋麵粉 (1kg)", unitPriceExcl: 75, tax: 4, unitPriceIncl: 79, qty: 3000, estDate: "2024-02-20", status: "已送達", remark: "" },
+          { woNumber: "WO20240210002", barcode: "4714088030022", name: "水手牌法國麵包專用粉 (1kg)", unitPriceExcl: 85, tax: 4, unitPriceIncl: 89, qty: 2400, estDate: "2024-02-22", status: "已送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM7",
+        vendorKey: "JINLAN",
+        status: "部分送達",
+        creator: "採購人員 2",
+        createdAt: "2024-02-08 13:50",
+        items: [
+          { woNumber: "WO20240208001", barcode: "4715099040011", name: "有機無添加無糖黑豆乳 (900ml)", unitPriceExcl: 70, tax: 4, unitPriceIncl: 74, qty: 14000, estDate: "2024-02-18", status: "已送達", remark: "" },
+          { woNumber: "WO20240208002", barcode: "4715099040028", name: "純濃燕麥高鈣植物奶 (900ml)", unitPriceExcl: 75, tax: 4, unitPriceIncl: 79, qty: 9333, estDate: "2024-02-20", status: "未送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM8",
+        vendorKey: "FUSHOU",
+        status: "已送達",
+        creator: "採購人員 5",
+        createdAt: "2024-02-05 15:05",
+        items: [
+          { woNumber: "WO20240205001", barcode: "4716077050017", name: "冷壓初榨頂級金黃芝麻油 (250ml)", unitPriceExcl: 220, tax: 11, unitPriceIncl: 231, qty: 2500, estDate: "2024-02-15", status: "已送達", remark: "" },
+          { woNumber: "WO20240205002", barcode: "4716077050024", name: "純天然黃金苦茶油 (500ml)", unitPriceExcl: 580, tax: 29, unitPriceIncl: 609, qty: 637, estDate: "2024-02-18", status: "已送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM9",
+        vendorKey: "HOYA",
+        status: "部分送達",
+        creator: "採購人員 3",
+        createdAt: "2024-02-03 09:40",
+        items: [
+          { woNumber: "WO20240203001", barcode: "4717088060014", name: "秘魯有機生可可粉 (250g)", unitPriceExcl: 280, tax: 14, unitPriceIncl: 294, qty: 6000, estDate: "2024-02-15", status: "已送達", remark: "" },
+          { woNumber: "WO20240203002", barcode: "4717088060021", name: "有機特級生奇亞籽 (400g)", unitPriceExcl: 240, tax: 12, unitPriceIncl: 252, qty: 6125, estDate: "2024-02-18", status: "未送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM10",
+        vendorKey: "NANCHIAO",
+        status: "已送達",
+        creator: "採購人員 1",
+        createdAt: "2024-02-01 17:25",
+        items: [
+          { woNumber: "WO20240201001", barcode: "4718099070010", name: "有機即食膳食纖維十穀熟飯 (200g)", unitPriceExcl: 42, tax: 2, unitPriceIncl: 44, qty: 8000, estDate: "2024-02-10", status: "已送達", remark: "" },
+          { woNumber: "WO20240201002", barcode: "4718099070027", name: "紅藜麥高纖糙米熟飯 (200g)", unitPriceExcl: 45, tax: 2, unitPriceIncl: 47, qty: 5000, estDate: "2024-02-12", status: "已送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM11",
+        vendorKey: "TUNGCHING",
+        status: "部分送達",
+        creator: "採購人員 4",
+        createdAt: "2024-01-29 11:10",
+        items: [
+          { woNumber: "WO20240129001", barcode: "4719011080016", name: "全脂特級鮮乳 (936ml)", unitPriceExcl: 85, tax: 4, unitPriceIncl: 89, qty: 8000, estDate: "2024-02-08", status: "已送達", remark: "" },
+          { woNumber: "WO20240129002", barcode: "4719011080023", name: "無調整高優質優酪乳 (900ml)", unitPriceExcl: 90, tax: 5, unitPriceIncl: 95, qty: 4666, estDate: "2024-02-10", status: "未送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM12",
+        vendorKey: "CARMAN",
+        status: "已送達",
+        creator: "採購人員 5",
+        createdAt: "2024-01-26 14:00",
+        items: [
+          { woNumber: "WO20240126001", barcode: "9319133333185", name: "[澳洲 Carman's] 藍莓希臘優格堅果棒 (160g/盒)", unitPriceExcl: 120, tax: 6, unitPriceIncl: 126, qty: 3500, estDate: "2024-02-05", status: "已送達", remark: "" },
+          { woNumber: "WO20240126002", barcode: "9319133333222", name: "[澳洲 Carman's] 黑巧克力咖啡堅果棒 (5條/盒)", unitPriceExcl: 120, tax: 6, unitPriceIncl: 126, qty: 3000, estDate: "2024-02-08", status: "已送達", remark: "" }
+        ]
+      },
+      {
+        poNumber: "PCM13",
+        vendorKey: "DADONG",
+        status: "已送達",
+        creator: "採購人員 2",
+        createdAt: "2024-01-24 10:35",
+        items: [
+          { woNumber: "WO20240124001", barcode: "4710088123494", name: "頂級特級冷壓花生油 (1000ml)", unitPriceExcl: 350, tax: 18, unitPriceIncl: 368, qty: 4000, estDate: "2024-02-03", status: "已送達", remark: "" },
+          { woNumber: "WO20240124002", barcode: "4710088123500", name: "手工釀造黑豆純蔭油 (500ml)", unitPriceExcl: 210, tax: 11, unitPriceIncl: 221, qty: 5000, estDate: "2024-02-05", status: "已送達", remark: "" }
+        ]
+      }
+    ];
+
+    function formatCurrency(num) {
+      return '$' + Number(num).toLocaleString('en-US');
+    }
+
+    const filterForm = document.getElementById('orderFilters');
+    const vendorFilter = document.getElementById('vendorFilter');
+    const pageSizeSelect = document.getElementById('pageSize');
+    const orderPagination = document.getElementById('orderPagination');
+    const previousPage = document.getElementById('previousPage');
+    const nextPage = document.getElementById('nextPage');
+    let matchingOrders = purchaseOrders;
+    let currentPage = 1;
+
+    for (const [key, vendor] of Object.entries(vendors)) {
+      vendorFilter.add(new Option(vendor.name, key));
+    }
+
+    filterForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const fields = filterForm.elements;
+      const orderNumber = fields.orderNumber.value.trim().toLowerCase();
+      const creator = fields.creator.value.trim().toLowerCase();
+      const { value: vendor } = fields.vendor;
+      const { value: status } = fields.status;
+      const { value: startDate } = fields.startDate;
+      const { value: endDate } = fields.endDate;
+      if (startDate && endDate && startDate > endDate) {
+        fields.endDate.setCustomValidity('建立迄日須等於或晚於起日');
+        fields.endDate.reportValidity();
+        return;
+      }
+
+      matchingOrders = purchaseOrders.filter(order => {
+        const createdDate = order.createdAt.slice(0, 10);
+        return order.poNumber.toLowerCase().includes(orderNumber)
+          && order.creator.toLowerCase().includes(creator)
+          && (!vendor || order.vendorKey === vendor)
+          && (!status || order.status === status)
+          && (!startDate || createdDate >= startDate)
+          && (!endDate || createdDate <= endDate);
+      });
+      currentPage = 1;
+      renderPurchaseOrders();
+    });
+
+    filterForm.addEventListener('input', () => filterForm.elements.endDate.setCustomValidity(''));
+    filterForm.addEventListener('reset', () => {
+      filterForm.elements.endDate.setCustomValidity('');
+      matchingOrders = purchaseOrders;
+      currentPage = 1;
+      renderPurchaseOrders();
+    });
+    pageSizeSelect.addEventListener('change', () => {
+      currentPage = 1;
+      renderPurchaseOrders();
+    });
+    previousPage.addEventListener('click', () => {
+      currentPage -= 1;
+      renderPurchaseOrders();
+    });
+    nextPage.addEventListener('click', () => {
+      currentPage += 1;
+      renderPurchaseOrders();
+    });
+
+    function renderPurchaseOrders() {
+      const tbody = document.getElementById('poTableBody');
+      tbody.replaceChildren();
+      const pageSize = Number(pageSizeSelect.value);
+      const pageCount = Math.max(1, Math.ceil(matchingOrders.length / pageSize));
+      const offset = (currentPage - 1) * pageSize;
+      document.getElementById('orderCount').textContent = `總共 ${matchingOrders.length} 筆`;
+      document.getElementById('pageIndicator').textContent = `第 ${currentPage} / ${pageCount} 頁`;
+      orderPagination.hidden = pageCount <= 1;
+      previousPage.disabled = currentPage === 1;
+      nextPage.disabled = currentPage === pageCount;
+
+      if (!matchingOrders.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-gray-500">沒有符合條件的採購單</td></tr>';
+        return;
+      }
+
+      matchingOrders.slice(offset, offset + pageSize).forEach(po => {
+        // 計算採購單數據：
+        // 未稅總額 = sum(item.unitPriceExcl * item.qty)
+        // 稅額 = sum(item.tax * item.qty)
+        // 含稅總額 = sum(item.unitPriceIncl * item.qty)
+        let poTotalExcl = 0;
+        let poTotalTax = 0;
+        let poTotalIncl = 0;
+
+        po.items.forEach(item => {
+          poTotalExcl += (item.unitPriceExcl || 0) * (item.qty || 0);
+          poTotalTax += (item.tax || 0) * (item.qty || 0);
+          poTotalIncl += (item.unitPriceIncl || 0) * (item.qty || 0);
+        });
+
+        const vendor = vendors[po.vendorKey] || { name: '-' };
+        const statusBadge = po.status === '已送達'
+          ? '<span class="inline-block px-2 py-0.5 rounded text-[11px] bg-green-50 text-green-700 border border-green-200 font-medium">已送達</span>'
+          : '<span class="inline-block px-2 py-0.5 rounded text-[11px] bg-yellow-50 text-yellow-700 border border-yellow-200 font-medium">部分送達</span>';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50';
+        tr.innerHTML = `
+          <td class="p-3 font-medium text-blue-600">${po.poNumber}</td>
+          <td class="p-3 text-gray-700">${vendor.name}</td>
+          <td class="p-3 text-right font-mono text-gray-800">${formatCurrency(poTotalExcl)}</td>
+          <td class="p-3 text-right font-mono text-gray-600">${formatCurrency(poTotalTax)}</td>
+          <td class="p-3 text-right font-mono text-gray-800 font-medium">${formatCurrency(poTotalIncl)}</td>
+          <td class="p-3">${statusBadge}</td>
+          <td class="p-3 text-gray-600">${po.creator}</td>
+          <td class="p-3 text-gray-600">${po.createdAt}</td>
+          <td class="p-3 text-center">
+            <button type="button" onclick="showDetailView('${po.poNumber}')" class="text-blue-600 hover:text-blue-800 font-medium text-xs">
+              檢視
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+    }
+
+    function showDetailView(poNumber) {
+      const po = purchaseOrders.find(p => p.poNumber === poNumber);
+      if (!po) return;
+
+      currentViewingPoNumber = poNumber;
+      document.getElementById('exportStatus').textContent = '';
+
+      document.getElementById('listView').classList.add('hidden');
+      document.getElementById('detailView').classList.remove('hidden');
+      document.getElementById('detailTitle').innerText = '採購單明細 - ' + poNumber;
+
+      const vendor = vendors[po.vendorKey] || { name: '-', taxId: '-', contact: '-', email: '-', phone: '-', address: '-' };
+      document.getElementById('vendorName').innerText = vendor.name;
+      document.getElementById('vendorTaxId').innerText = vendor.taxId;
+      document.getElementById('vendorContact').innerText = vendor.contact;
+      document.getElementById('vendorEmail').innerText = vendor.email;
+      document.getElementById('vendorPhone').innerText = vendor.phone;
+      document.getElementById('vendorAddress').innerText = vendor.address;
+
+      const inwardTbody = document.getElementById('inwardTableBody');
+      inwardTbody.innerHTML = '';
+
+      po.items.forEach(item => {
+        // 小計 = 未稅單價 * 數量
+        const subtotal = item.unitPriceExcl * item.qty;
+        const actualQty = item.actualQty !== undefined ? item.actualQty : (item.status === '已送達' ? item.qty : 0);
+        const actualDate = item.actualDate !== undefined ? item.actualDate : (item.status === '已送達' ? item.estDate : '-');
+        const statusBadge = item.status === '已送達'
+          ? '<span class="inline-block px-2 py-0.5 rounded text-[11px] bg-green-50 text-green-700 border border-green-200 font-medium">已送達</span>'
+          : '<span class="inline-block px-2 py-0.5 rounded text-[11px] bg-gray-50 text-gray-600 border border-gray-300 font-medium">未送達</span>';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/70';
+        tr.innerHTML = `
+          <td class="p-3 font-medium text-gray-700">${item.woNumber}</td>
+          <td class="p-3 text-gray-600 font-mono">${item.barcode}</td>
+          <td class="p-3 text-gray-800">${item.name}</td>
+          <td class="p-3 text-right font-mono">${formatCurrency(item.unitPriceExcl)}</td>
+          <td class="p-3 text-right font-mono">${formatCurrency(item.tax)}</td>
+          <td class="p-3 text-right font-mono">${formatCurrency(item.unitPriceIncl)}</td>
+          <td class="p-3 text-right font-mono">${Number(item.qty).toLocaleString('en-US')}</td>
+          <td class="p-3 text-right font-mono font-medium text-gray-800">${Number(actualQty).toLocaleString('en-US')}</td>
+          <td class="p-3 text-right font-mono font-medium">${formatCurrency(subtotal)}</td>
+          <td class="p-3 text-gray-600">${item.estDate}</td>
+          <td class="p-3 text-gray-600">${actualDate}</td>
+          <td class="p-3">${statusBadge}</td>
+          <td class="p-3 text-gray-500">${item.remark}</td>
+        `;
+        inwardTbody.appendChild(tr);
+      });
+    }
+
+    async function exportPurchaseOrderPdf() {
+      if (!currentViewingPoNumber) return;
+      const po = purchaseOrders.find(p => p.poNumber === currentViewingPoNumber);
+      if (!po) return;
+
+      const vendor = vendors[po.vendorKey] || { name: '-', taxId: '-', contact: '-', email: '-', phone: '-', address: '-' };
+
+      // 設置單號與日期
+      document.getElementById('pdfPoNumber').innerText = '採購單號 : ' + po.poNumber;
+      document.getElementById('pdfPoDate').innerText = '採購日期 : ' + (po.createdAt ? po.createdAt.split(' ')[0] : '-');
+
+      // 賣方資訊
+      document.getElementById('pdfSellerName').innerText = vendor.name;
+      document.getElementById('pdfSellerTaxId').innerText = vendor.taxId;
+      document.getElementById('pdfSellerContact').innerText = vendor.contact;
+      document.getElementById('pdfSellerEmail').innerText = vendor.email;
+      document.getElementById('pdfSellerPhone').innerText = vendor.phone;
+      document.getElementById('pdfSellerAddress').innerText = vendor.address;
+
+      // 明細與總價計算
+      const tbody = document.getElementById('pdfItemsTbody');
+      tbody.innerHTML = '';
+
+      let totalExcl = 0;
+      const poDateOnly = po.createdAt ? po.createdAt.split(' ')[0] : '-';
+
+      po.items.forEach(item => {
+        const subtotal = item.unitPriceExcl * item.qty;
+        totalExcl += subtotal;
+
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-gray-400';
+        tr.innerHTML = `
+          <td class="p-1 border border-gray-400 text-center whitespace-nowrap">${poDateOnly}</td>
+          <td class="p-1 border border-gray-400 font-mono text-[9px] whitespace-nowrap">${item.barcode}</td>
+          <td class="p-1 border border-gray-400 leading-tight">${item.name}</td>
+          <td class="p-1 border border-gray-400 text-right font-mono whitespace-nowrap">${formatCurrency(item.unitPriceExcl)}</td>
+          <td class="p-1 border border-gray-400 text-right font-mono whitespace-nowrap">${formatCurrency(item.unitPriceIncl)}</td>
+          <td class="p-1 border border-gray-400 text-right font-mono whitespace-nowrap">${Number(item.qty).toLocaleString('en-US')}</td>
+          <td class="p-1 border border-gray-400 text-right font-mono font-medium whitespace-nowrap">${formatCurrency(subtotal)}</td>
+          <td class="p-1 border border-gray-400 text-center whitespace-nowrap">${item.estDate}</td>
+          <td class="p-1 border border-gray-400">${item.remark || ''}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // 右下角未稅總金額
+      document.getElementById('pdfTotalExcl').innerText = formatCurrency(totalExcl);
+
+      // 產生 PDF
+      const pdfWrapper = document.getElementById('pdfExportContainer');
+      const exportButton = document.getElementById('exportButton');
+      const exportStatus = document.getElementById('exportStatus');
+      exportButton.disabled = true;
+      exportStatus.textContent = '';
+      pdfWrapper.hidden = false;
+
+      const element = document.getElementById('pdfContent');
+      const opt = {
+        margin: [8, 8, 8, 8],
+        filename: `採購單_${po.poNumber}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      };
+
+      try {
+        await html2pdf().set(opt).from(element).save();
+      } catch (error) {
+        console.error(error);
+        exportStatus.textContent = 'PDF 下載失敗，請檢查網路連線後重試。';
+      } finally {
+        pdfWrapper.hidden = true;
+        exportButton.disabled = false;
+      }
+    }
+
+    function showListView() {
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('listView').classList.remove('hidden');
+    }
+
+    // 付款金額依原版規則加總全部採購單，篩選只影響列表。
+    const totalPayment = purchaseOrders.reduce((orderSum, order) =>
+      orderSum + order.items.reduce((itemSum, item) => itemSum + item.unitPriceExcl * item.qty, 0), 0);
+    document.getElementById('totalPaymentDisplay').textContent = formatCurrency(totalPayment);
+    renderPurchaseOrders();
+  </script>
+</body>
+</html>
